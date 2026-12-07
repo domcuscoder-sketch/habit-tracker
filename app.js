@@ -11,26 +11,17 @@ function getCurrentMonthKey() {
   return `${year}-${month}`;
 }
 
-function shiftMonthKey(monthKey, delta) {
-  const [yearStr, monthStr] = monthKey.split("-");
-  const date = new Date(Number(yearStr), Number(monthStr) - 1 + delta, 1);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+function getCurrentDayKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 function formatMonthLabel(monthKey) {
   const [yearStr, monthStr] = monthKey.split("-");
   const date = new Date(Number(yearStr), Number(monthStr) - 1, 1);
   return date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
-}
-
-function getDaysRemainingLabel(monthKey) {
-  const currentKey = getCurrentMonthKey();
-  if (monthKey !== currentKey) return "Final monthly record";
-  const now = new Date();
-  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const remaining = lastDay - now.getDate();
-  if (remaining === 0) return "Final day of this month";
-  return `${remaining} day${remaining === 1 ? "" : "s"} left in month`;
 }
 
 function formatPoints(value) {
@@ -45,6 +36,7 @@ function emptyMonthRecord(monthKey) {
     positiveTotal: 0,
     negativeTotal: 0,
     tapCount: 0,
+    dailyTotals: {},
     habitTotals: {}
   };
 }
@@ -170,11 +162,14 @@ class DemoStore {
   }
 
   async logTap(monthKey, habit) {
+    const dayKey = getCurrentDayKey();
     const summary = this.data.months[monthKey] || emptyMonthRecord(monthKey);
     summary.totalScore += habit.points;
     if (habit.points > 0) summary.positiveTotal += habit.points;
     if (habit.points < 0) summary.negativeTotal += habit.points;
     summary.tapCount += 1;
+    summary.dailyTotals = { ...(summary.dailyTotals || {}) };
+    summary.dailyTotals[dayKey] = (summary.dailyTotals[dayKey] || 0) + habit.points;
 
     const prevHabit = summary.habitTotals[habit.id] || { count: 0, score: 0, name: habit.name };
     summary.habitTotals[habit.id] = {
@@ -184,16 +179,19 @@ class DemoStore {
     };
     this.data.months[monthKey] = summary;
 
-    const logs = this.data.logs[monthKey] || [];
-    logs.unshift({
+    const entry = {
       id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       habitId: habit.id,
       habitName: habit.name,
       points: habit.points,
+      dayKey,
       createdAtMs: Date.now()
-    });
+    };
+    const logs = this.data.logs[monthKey] || [];
+    logs.unshift(entry);
     this.data.logs[monthKey] = logs;
     this.save();
+    return entry;
   }
 
   async undoLog(monthKey, logEntry) {
@@ -203,10 +201,15 @@ class DemoStore {
 
     logs.splice(idx, 1);
     const summary = this.data.months[monthKey] || emptyMonthRecord(monthKey);
+    const entryDayKey = logEntry.dayKey || getCurrentDayKey(new Date(logEntry.createdAtMs));
     summary.totalScore -= logEntry.points;
     if (logEntry.points > 0) summary.positiveTotal -= logEntry.points;
     if (logEntry.points < 0) summary.negativeTotal -= logEntry.points;
     summary.tapCount = Math.max(0, summary.tapCount - 1);
+    summary.dailyTotals = { ...(summary.dailyTotals || {}) };
+    if (typeof summary.dailyTotals[entryDayKey] === "number") {
+      summary.dailyTotals[entryDayKey] -= logEntry.points;
+    }
 
     const prevHabit = summary.habitTotals[logEntry.habitId];
     if (prevHabit) {
@@ -318,12 +321,24 @@ class FirebaseStore {
   async logTap(monthKey, habit) {
     const monthRef = this.monthDoc(monthKey);
     const newLogRef = this.fs.doc(this.logsCol(monthKey));
+    const dayKey = getCurrentDayKey();
+    const entry = {
+      id: newLogRef.id,
+      habitId: habit.id,
+      habitName: habit.name,
+      points: habit.points,
+      dayKey,
+      createdAtMs: Date.now()
+    };
 
     await this.fs.runTransaction(this.db, async (tx) => {
       const snap = await tx.get(monthRef);
       const current = snap.exists()
         ? { ...emptyMonthRecord(monthKey), ...snap.data() }
         : emptyMonthRecord(monthKey);
+
+      const dailyTotals = { ...(current.dailyTotals || {}) };
+      dailyTotals[dayKey] = (dailyTotals[dayKey] || 0) + habit.points;
 
       const habitTotals = { ...(current.habitTotals || {}) };
       const prev = habitTotals[habit.id] || { count: 0, score: 0, name: habit.name };
@@ -339,17 +354,21 @@ class FirebaseStore {
         positiveTotal: current.positiveTotal + (habit.points > 0 ? habit.points : 0),
         negativeTotal: current.negativeTotal + (habit.points < 0 ? habit.points : 0),
         tapCount: current.tapCount + 1,
+        dailyTotals,
         habitTotals,
         updatedAt: this.fs.serverTimestamp()
       });
 
       tx.set(newLogRef, {
-        habitId: habit.id,
-        habitName: habit.name,
-        points: habit.points,
-        createdAtMs: Date.now()
+        habitId: entry.habitId,
+        habitName: entry.habitName,
+        points: entry.points,
+        dayKey: entry.dayKey,
+        createdAtMs: entry.createdAtMs
       });
     });
+
+    return entry;
   }
 
   async undoLog(monthKey, logEntry) {
@@ -361,6 +380,12 @@ class FirebaseStore {
       if (!logSnap.exists() || !monthSnap.exists()) return;
 
       const current = { ...emptyMonthRecord(monthKey), ...monthSnap.data() };
+      const entryDayKey = logEntry.dayKey || getCurrentDayKey(new Date(logEntry.createdAtMs));
+      const dailyTotals = { ...(current.dailyTotals || {}) };
+      if (typeof dailyTotals[entryDayKey] === "number") {
+        dailyTotals[entryDayKey] -= logEntry.points;
+      }
+
       const habitTotals = { ...(current.habitTotals || {}) };
       const prev = habitTotals[logEntry.habitId];
       if (prev) {
@@ -376,6 +401,7 @@ class FirebaseStore {
         positiveTotal: current.positiveTotal - (logEntry.points > 0 ? logEntry.points : 0),
         negativeTotal: current.negativeTotal - (logEntry.points < 0 ? logEntry.points : 0),
         tapCount: Math.max(0, current.tapCount - 1),
+        dailyTotals,
         habitTotals,
         updatedAt: this.fs.serverTimestamp()
       });
@@ -389,9 +415,11 @@ const state = {
   store: null,
   isDemo: false,
   selectedMonthKey: getCurrentMonthKey(),
+  scoreViewMode: "day",
   habits: [],
   monthSummary: emptyMonthRecord(getCurrentMonthKey()),
   monthLogs: [],
+  lastLoggedEntry: null,
   pointSign: 1,
   selectedPresetIcon: DEFAULT_ICON_KEY,
   uploadedImageDataUrl: "",
@@ -406,26 +434,15 @@ const els = {
   demoModeBtn: document.getElementById("demoModeBtn"),
   authError: document.getElementById("authError"),
   demoBanner: document.getElementById("demoBanner"),
-  userAvatar: document.getElementById("userAvatar"),
-  userLabel: document.getElementById("userLabel"),
   signOutBtn: document.getElementById("signOutBtn"),
-  prevMonthBtn: document.getElementById("prevMonthBtn"),
-  nextMonthBtn: document.getElementById("nextMonthBtn"),
-  currentMonthLabel: document.getElementById("currentMonthLabel"),
-  monthStatusBadge: document.getElementById("monthStatusBadge"),
-  monthCountdown: document.getElementById("monthCountdown"),
+  scoreBoxBtn: document.getElementById("scoreBoxBtn"),
   scoreCaption: document.getElementById("scoreCaption"),
   monthlyScoreValue: document.getElementById("monthlyScoreValue"),
-  positiveTotal: document.getElementById("positiveTotal"),
-  negativeTotal: document.getElementById("negativeTotal"),
-  tapCount: document.getElementById("tapCount"),
   pastMonthNotice: document.getElementById("pastMonthNotice"),
+  pastMonthLabel: document.getElementById("pastMonthLabel"),
   jumpCurrentMonthBtn: document.getElementById("jumpCurrentMonthBtn"),
   habitsGrid: document.getElementById("habitsGrid"),
   emptyHabitsState: document.getElementById("emptyHabitsState"),
-  undoLastBtn: document.getElementById("undoLastBtn"),
-  activityList: document.getElementById("activityList"),
-  emptyActivityText: document.getElementById("emptyActivityText"),
   openSettingsBtn: document.getElementById("openSettingsBtn"),
   settingsModal: document.getElementById("settingsModal"),
   closeSettingsBtn: document.getElementById("closeSettingsBtn"),
@@ -449,19 +466,24 @@ const els = {
   closeHistoryBtn: document.getElementById("closeHistoryBtn"),
   historyList: document.getElementById("historyList"),
   emptyHistoryText: document.getElementById("emptyHistoryText"),
-  toast: document.getElementById("toast")
+  toast: document.getElementById("toast"),
+  toastText: document.getElementById("toastText"),
+  toastUndoBtn: document.getElementById("toastUndoBtn")
 };
 
 let firebaseAuthModule = null;
 let firebaseAuthInstance = null;
 
-function showToast(message, variant = "neutral") {
-  els.toast.textContent = message;
-  els.toast.className = `toast ${variant}`;
+function showToast(message, undoEntry = null) {
+  state.lastLoggedEntry = undoEntry;
+  els.toastText.textContent = message;
+  els.toastUndoBtn.classList.toggle("hidden", !undoEntry);
+  els.toast.classList.remove("hidden");
   clearTimeout(state.toastTimer);
   state.toastTimer = setTimeout(() => {
     els.toast.classList.add("hidden");
-  }, 2100);
+    state.lastLoggedEntry = null;
+  }, 3000);
 }
 
 function showAuthError(msg) {
@@ -491,36 +513,45 @@ async function refreshData() {
   renderAll();
 }
 
+function getTodayScore() {
+  const todayKey = getCurrentDayKey();
+  const stored = state.monthSummary.dailyTotals?.[todayKey];
+  if (typeof stored === "number") return stored;
+
+  return state.monthLogs
+    .filter((log) => (log.dayKey || getCurrentDayKey(new Date(log.createdAtMs))) === todayKey)
+    .reduce((sum, log) => sum + (log.points || 0), 0);
+}
+
 function renderAll() {
   renderCounter();
   renderHabitsGrid();
-  renderActivityList();
   renderManageHabitsList();
 }
 
 function renderCounter(animateBump = false) {
   const activeMonthKey = getCurrentMonthKey();
   const isCurrent = state.selectedMonthKey === activeMonthKey;
-  const { totalScore, positiveTotal, negativeTotal, tapCount } = state.monthSummary;
+  const displayScore = !isCurrent || state.scoreViewMode === "month"
+    ? state.monthSummary.totalScore
+    : getTodayScore();
 
-  els.currentMonthLabel.textContent = formatMonthLabel(state.selectedMonthKey);
-  els.monthStatusBadge.textContent = isCurrent ? "Current Month" : "Closed";
-  els.monthStatusBadge.className = `status-badge ${isCurrent ? "active" : "closed"}`;
-  els.monthCountdown.textContent = getDaysRemainingLabel(state.selectedMonthKey);
-  els.scoreCaption.textContent = isCurrent ? "Current Monthly Score" : "Final Monthly Score";
-  els.nextMonthBtn.disabled = isCurrent;
-  els.pastMonthNotice.classList.toggle("hidden", isCurrent);
+  if (!isCurrent) {
+    els.scoreCaption.textContent = `${formatMonthLabel(state.selectedMonthKey)} · Final`;
+    els.pastMonthLabel.textContent = `Viewing ${formatMonthLabel(state.selectedMonthKey)}`;
+    els.pastMonthNotice.classList.remove("hidden");
+  } else {
+    els.pastMonthNotice.classList.add("hidden");
+    els.scoreCaption.textContent = state.scoreViewMode === "day"
+      ? "Today"
+      : formatMonthLabel(state.selectedMonthKey);
+  }
 
-  els.monthlyScoreValue.textContent = formatPoints(totalScore);
-  const scoreClass = totalScore > 0 ? "positive" : totalScore < 0 ? "negative" : "neutral";
-  els.monthlyScoreValue.className = `score-value ${scoreClass}${animateBump ? " bump" : ""}`;
+  els.monthlyScoreValue.textContent = formatPoints(displayScore);
+  els.monthlyScoreValue.className = `score-value${animateBump ? " bump" : ""}`;
   if (animateBump) {
     setTimeout(() => els.monthlyScoreValue.classList.remove("bump"), 180);
   }
-
-  els.positiveTotal.textContent = `+${positiveTotal}`;
-  els.negativeTotal.textContent = String(negativeTotal);
-  els.tapCount.textContent = String(tapCount);
 }
 
 function renderHabitsGrid() {
@@ -556,57 +587,6 @@ function renderHabitsGrid() {
     card.append(logoBox, nameEl, badge, subscore);
     card.addEventListener("click", () => handleTapHabit(habit));
     els.habitsGrid.appendChild(card);
-  }
-}
-
-function renderActivityList() {
-  const isCurrent = state.selectedMonthKey === getCurrentMonthKey();
-  els.activityList.innerHTML = "";
-  els.emptyActivityText.classList.toggle("hidden", state.monthLogs.length > 0);
-  els.undoLastBtn.classList.toggle("hidden", !isCurrent || state.monthLogs.length === 0);
-
-  for (const log of state.monthLogs) {
-    const li = document.createElement("li");
-    li.className = "activity-item";
-
-    const left = document.createElement("div");
-    left.className = "activity-left";
-
-    const name = document.createElement("span");
-    name.className = "activity-name";
-    name.textContent = log.habitName;
-
-    const time = document.createElement("span");
-    time.className = "activity-time";
-    time.textContent = new Date(log.createdAtMs).toLocaleString(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit"
-    });
-
-    left.append(name, time);
-
-    const right = document.createElement("div");
-    right.className = "activity-right";
-
-    const pts = document.createElement("span");
-    pts.className = `activity-pts ${log.points >= 0 ? "positive" : "negative"}`;
-    pts.textContent = formatPoints(log.points);
-
-    right.appendChild(pts);
-
-    if (isCurrent) {
-      const undoBtn = document.createElement("button");
-      undoBtn.type = "button";
-      undoBtn.className = "btn-link";
-      undoBtn.textContent = "Undo";
-      undoBtn.addEventListener("click", () => handleUndoLog(log));
-      right.appendChild(undoBtn);
-    }
-
-    li.append(left, right);
-    els.activityList.appendChild(li);
   }
 }
 
@@ -657,13 +637,13 @@ function renderManageHabitsList() {
 
     const editBtn = document.createElement("button");
     editBtn.type = "button";
-    editBtn.className = "btn btn-surface btn-sm";
+    editBtn.className = "btn btn-outline btn-sm";
     editBtn.textContent = "Edit";
     editBtn.addEventListener("click", () => startEditHabit(habit));
 
     const delBtn = document.createElement("button");
     delBtn.type = "button";
-    delBtn.className = "btn btn-surface btn-sm btn-danger-text";
+    delBtn.className = "btn btn-outline btn-sm";
     delBtn.textContent = "Delete";
     delBtn.addEventListener("click", () => handleDeleteHabit(habit));
 
@@ -705,8 +685,8 @@ function updateLogoPreview() {
 
 function setPointSign(sign) {
   state.pointSign = sign;
-  els.signPlusBtn.classList.toggle("active-plus", sign > 0);
-  els.signMinusBtn.classList.toggle("active-minus", sign < 0);
+  els.signPlusBtn.classList.toggle("active-sign", sign > 0);
+  els.signMinusBtn.classList.toggle("active-sign", sign < 0);
 }
 
 function resetHabitForm() {
@@ -717,8 +697,8 @@ function resetHabitForm() {
   state.selectedPresetIcon = DEFAULT_ICON_KEY;
   state.uploadedImageDataUrl = "";
   els.logoFileInput.value = "";
-  els.formModeTitle.textContent = "Create Custom Habit Button";
-  els.saveHabitBtn.textContent = "Add Habit Button";
+  els.formModeTitle.textContent = "Create Custom Button";
+  els.saveHabitBtn.textContent = "Add Button";
   els.cancelEditBtn.classList.add("hidden");
   updateLogoPreview();
   renderPresetGrid();
@@ -741,13 +721,10 @@ function startEditHabit(habit) {
 
 async function handleTapHabit(habit) {
   if (state.selectedMonthKey !== getCurrentMonthKey()) return;
-  await state.store.logTap(state.selectedMonthKey, habit);
+  const logged = await state.store.logTap(state.selectedMonthKey, habit);
   await refreshData();
   renderCounter(true);
-  showToast(
-    `${habit.name}: ${formatPoints(habit.points)} pts`,
-    habit.points >= 0 ? "positive" : "negative"
-  );
+  showToast(`${habit.name}: ${formatPoints(habit.points)}`, logged);
 }
 
 async function handleUndoLog(logEntry) {
@@ -820,10 +797,9 @@ async function startDemoMode() {
   state.isDemo = true;
   state.store = new DemoStore();
   state.selectedMonthKey = getCurrentMonthKey();
+  state.scoreViewMode = "day";
   els.demoBanner.classList.remove("hidden");
-  els.userAvatar.classList.add("hidden");
-  els.userLabel.textContent = "Demo Mode";
-  els.signOutBtn.textContent = "Exit Demo";
+  els.signOutBtn.textContent = "Exit demo";
   showView("app");
   await refreshData();
 }
@@ -858,16 +834,9 @@ async function initFirebase() {
     state.isDemo = false;
     state.store = new FirebaseStore(fsMod, db, user.uid);
     state.selectedMonthKey = getCurrentMonthKey();
+    state.scoreViewMode = "day";
     els.demoBanner.classList.add("hidden");
-    els.userLabel.textContent = user.displayName || user.email || "Signed In";
     els.signOutBtn.textContent = "Sign out";
-
-    if (user.photoURL) {
-      els.userAvatar.src = user.photoURL;
-      els.userAvatar.classList.remove("hidden");
-    } else {
-      els.userAvatar.classList.add("hidden");
-    }
 
     showView("app");
     await refreshData();
@@ -916,25 +885,24 @@ function bindEvents() {
     }
   });
 
-  els.prevMonthBtn.addEventListener("click", async () => {
-    state.selectedMonthKey = shiftMonthKey(state.selectedMonthKey, -1);
-    await refreshData();
-  });
-
-  els.nextMonthBtn.addEventListener("click", async () => {
-    const current = getCurrentMonthKey();
-    if (state.selectedMonthKey >= current) return;
-    state.selectedMonthKey = shiftMonthKey(state.selectedMonthKey, 1);
-    await refreshData();
+  els.scoreBoxBtn.addEventListener("click", () => {
+    if (state.selectedMonthKey !== getCurrentMonthKey()) return;
+    state.scoreViewMode = state.scoreViewMode === "day" ? "month" : "day";
+    renderCounter(true);
   });
 
   els.jumpCurrentMonthBtn.addEventListener("click", async () => {
     state.selectedMonthKey = getCurrentMonthKey();
+    state.scoreViewMode = "day";
     await refreshData();
   });
 
-  els.undoLastBtn.addEventListener("click", () => {
-    if (state.monthLogs.length > 0) handleUndoLog(state.monthLogs[0]);
+  els.toastUndoBtn.addEventListener("click", async () => {
+    const entry = state.lastLoggedEntry;
+    if (!entry) return;
+    els.toast.classList.add("hidden");
+    state.lastLoggedEntry = null;
+    await handleUndoLog(entry);
   });
 
   els.openSettingsBtn.addEventListener("click", () => {
@@ -968,7 +936,7 @@ function bindEvents() {
       updateLogoPreview();
       renderPresetGrid();
     } catch (err) {
-      showToast(err.message || "Could not load image.", "negative");
+      showToast(err.message || "Could not load image.");
     }
   });
 
@@ -998,7 +966,7 @@ function bindEvents() {
 
     resetHabitForm();
     await refreshData();
-    showToast(habitId ? `Updated "${name}"` : `Added "${name}"`, "positive");
+    showToast(habitId ? `Updated "${name}"` : `Added "${name}"`);
   });
 }
 

@@ -3,42 +3,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HabitPulse — Monthly Habit Score Tracker</title>
+  <title>Habit Tracker</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="bg-glow" aria-hidden="true"></div>
-
-  <!-- Auth / Onboarding Screen -->
+  <!-- Auth Screen -->
   <main id="authView" class="auth-shell">
     <section class="auth-card">
-      <div class="brand-mark">
-        <span class="brand-icon" aria-hidden="true">✦</span>
-        <span class="brand-name">HabitPulse</span>
-      </div>
-      <h1>Monthly Habit Score Tracker</h1>
+      <h1>Habit Tracker</h1>
       <p class="auth-subtitle">
-        Track positive and negative habits with one tap, build a monthly score, and keep every month's final score saved in Firebase.
+        Track daily and monthly habit scores with Firebase.
       </p>
 
       <div id="configNotice" class="notice-box hidden" role="status">
         <strong>Firebase setup needed:</strong> Add your Firebase config in
-        <code>firebase-config.js</code> to enable Google Sign-In and cloud sync. You can still test everything right now in Local Demo Mode.
+        <code>firebase-config.js</code> to enable Google Sign-In and cloud sync.
       </div>
 
       <div class="auth-actions">
         <button id="googleSignInBtn" class="btn btn-primary btn-lg" type="button">
-          <svg class="google-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.2 14.7 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12S6.6 21.8 12 21.8c6.9 0 9.5-4.8 9.5-7.3 0-.5-.1-.9-.1-1.3H12z"/>
-          </svg>
           Continue with Google
         </button>
 
         <button id="demoModeBtn" class="btn btn-ghost" type="button">
-          Try Local Demo Mode (No Firebase Yet)
+          Try Local Demo Mode
         </button>
       </div>
 
@@ -49,102 +40,52 @@
   <!-- Main App View -->
   <div id="appView" class="app-shell hidden">
     <header class="top-bar">
-      <div class="brand-mark small">
-        <span class="brand-icon" aria-hidden="true">✦</span>
-        <span class="brand-name">HabitPulse</span>
-      </div>
-
-      <div class="top-bar-actions">
-        <button id="openHistoryBtn" class="btn btn-surface btn-sm" type="button">
-          <span aria-hidden="true">📅</span> Monthly History
-        </button>
-
-        <div class="user-pill">
-          <img id="userAvatar" class="user-avatar hidden" alt="" />
-          <span id="userLabel" class="user-name">User</span>
-          <button id="signOutBtn" class="btn-link" type="button">Sign out</button>
-        </div>
-      </div>
+      <button id="openHistoryBtn" class="btn btn-ghost btn-xs" type="button">
+        History
+      </button>
     </header>
 
     <div id="demoBanner" class="demo-banner hidden">
-      <span>Local Demo Mode — saved in this browser only. Add your keys to <code>firebase-config.js</code> to sync across devices.</span>
+      Local Demo Mode — saved in this browser only.
     </div>
 
     <main class="main-content">
-      <!-- Monthly Score Counter -->
-      <section class="counter-card" aria-label="Monthly Score Counter">
-        <div class="counter-header">
-          <div class="month-nav">
-            <button id="prevMonthBtn" class="icon-btn" type="button" aria-label="Previous month">‹</button>
-            <div class="month-title-wrap">
-              <h1 id="currentMonthLabel" class="month-title">December 2026</h1>
-              <span id="monthStatusBadge" class="status-badge active">Current Month</span>
-            </div>
-            <button id="nextMonthBtn" class="icon-btn" type="button" aria-label="Next month">›</button>
-          </div>
+      <!-- Score Box (Tap to toggle Day / Month) -->
+      <section class="counter-wrap" aria-label="Score Counter">
+        <button
+          id="scoreBoxBtn"
+          class="counter-card"
+          type="button"
+          aria-live="polite"
+          title="Tap to switch between today's score and monthly score"
+        >
+          <span id="scoreCaption" class="score-caption">Today</span>
+          <div id="monthlyScoreValue" class="score-value">0</div>
+        </button>
 
-          <span id="monthCountdown" class="countdown-text"></span>
-        </div>
-
-        <div class="score-display">
-          <span class="score-caption" id="scoreCaption">Current Monthly Score</span>
-          <div id="monthlyScoreValue" class="score-value neutral">0</div>
-        </div>
-
-        <div class="score-metrics">
-          <div class="metric-pill positive">
-            <span class="metric-label">Earned</span>
-            <strong id="positiveTotal">+0</strong>
-          </div>
-          <div class="metric-pill negative">
-            <span class="metric-label">Penalties</span>
-            <strong id="negativeTotal">0</strong>
-          </div>
-          <div class="metric-pill neutral">
-            <span class="metric-label">Taps</span>
-            <strong id="tapCount">0</strong>
-          </div>
+        <div id="pastMonthNotice" class="past-month-bar hidden">
+          <span id="pastMonthLabel">Past Month</span>
+          <button id="jumpCurrentMonthBtn" class="btn-link" type="button">Back to today</button>
         </div>
       </section>
 
       <!-- Quick-Access Habit Buttons -->
-      <section class="habits-section" aria-label="Quick Access Habit Buttons">
-        <div class="section-header">
-          <h2>Quick-Access Habits</h2>
-          <span id="habitsHint" class="section-hint">Tap a button to log points</span>
-        </div>
-
-        <div id="pastMonthNotice" class="notice-box compact hidden">
-          Viewing a past month's final record.
-          <button id="jumpCurrentMonthBtn" class="btn-link" type="button">Return to current month</button>
-        </div>
-
+      <section class="habits-section" aria-label="Habit Buttons">
         <div id="habitsGrid" class="habits-grid"></div>
 
         <div id="emptyHabitsState" class="empty-state hidden">
-          <p>No habit buttons yet. Open <strong>Settings</strong> below to create your first custom habit button with a name, points, and logo.</p>
+          <p>No habit buttons yet. Open <strong>Settings</strong> below to create your first button.</p>
         </div>
-      </section>
-
-      <!-- Recent Activity & Undo -->
-      <section class="activity-section" aria-label="Recent Activity">
-        <div class="section-header">
-          <h2>Recent Activity</h2>
-          <button id="undoLastBtn" class="btn btn-surface btn-sm hidden" type="button">
-            ↶ Undo Last Tap
-          </button>
-        </div>
-        <ul id="activityList" class="activity-list"></ul>
-        <p id="emptyActivityText" class="muted-text">No taps recorded for this month yet.</p>
       </section>
     </main>
 
-    <!-- Bottom Settings Bar -->
-    <footer class="bottom-dock">
-      <button id="openSettingsBtn" class="btn btn-primary dock-btn" type="button">
-        <span aria-hidden="true">⚙️</span>
-        <span>Settings &amp; Custom Buttons</span>
+    <!-- Bottom Small Controls -->
+    <footer class="bottom-bar">
+      <button id="openSettingsBtn" class="btn btn-outline btn-xs" type="button">
+        Settings
+      </button>
+      <button id="signOutBtn" class="btn btn-ghost btn-xs" type="button">
+        Sign out
       </button>
     </footer>
   </div>
@@ -153,14 +94,14 @@
   <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
     <div class="modal-card modal-lg">
       <div class="modal-header">
-        <h2 id="settingsModalTitle">Settings &amp; Custom Buttons</h2>
+        <h2 id="settingsModalTitle">Settings</h2>
         <button id="closeSettingsBtn" class="icon-btn" type="button" aria-label="Close settings">✕</button>
       </div>
 
       <div class="modal-body">
         <form id="habitForm" class="habit-form">
           <div class="form-header-row">
-            <h3 id="formModeTitle">Create Custom Habit Button</h3>
+            <h3 id="formModeTitle">Create Custom Button</h3>
             <button id="cancelEditBtn" class="btn-link hidden" type="button">Cancel edit</button>
           </div>
 
@@ -168,15 +109,15 @@
 
           <div class="form-grid">
             <label class="field">
-              <span>Habit Name</span>
-              <input id="habitNameInput" type="text" maxlength="40" placeholder="e.g. Workout, Read 20m, Junk Food" required />
+              <span>Name</span>
+              <input id="habitNameInput" type="text" maxlength="40" placeholder="e.g. Workout, Read, Sugar" required />
             </label>
 
             <div class="field">
-              <span>Point Value</span>
+              <span>Points</span>
               <div class="points-input-row">
                 <div class="sign-toggle" role="group" aria-label="Point sign">
-                  <button id="signPlusBtn" class="sign-btn active-plus" type="button">+</button>
+                  <button id="signPlusBtn" class="sign-btn active-sign" type="button">+</button>
                   <button id="signMinusBtn" class="sign-btn" type="button">−</button>
                 </div>
                 <input id="habitPointsInput" type="number" min="1" max="10000" step="1" value="10" required />
@@ -185,37 +126,37 @@
           </div>
 
           <div class="field">
-            <span>Custom Logo / Image</span>
+            <span>Logo / Image</span>
             <div class="logo-builder">
               <div class="logo-preview-wrap">
                 <div id="logoPreview" class="logo-preview"></div>
-                <button id="clearUploadBtn" class="btn-link small-link hidden" type="button">Remove upload</button>
+                <button id="clearUploadBtn" class="btn-link small-link hidden" type="button">Remove</button>
               </div>
 
               <div class="logo-controls">
-                <label class="upload-btn btn btn-surface btn-sm">
-                  <span>Upload Your Logo (PNG, SVG, JPG, WebP)</span>
+                <label class="upload-btn btn btn-outline btn-xs">
+                  <span>Upload Logo (PNG, SVG, JPG, WebP)</span>
                   <input id="logoFileInput" type="file" accept="image/*" hidden />
                 </label>
-                <p class="field-help">Small custom logos are automatically optimized (keeping transparency) and saved to your Firebase account.</p>
+                <p class="field-help">Custom logos are resized cleanly (keeping transparency) and saved to Firebase.</p>
 
-                <div class="preset-label">Or pick a built-in logo:</div>
+                <div class="preset-label">Or pick a built-in icon:</div>
                 <div id="presetIconGrid" class="preset-grid"></div>
               </div>
             </div>
           </div>
 
           <div class="form-actions">
-            <button id="saveHabitBtn" class="btn btn-primary" type="submit">Add Habit Button</button>
+            <button id="saveHabitBtn" class="btn btn-primary" type="submit">Add Button</button>
           </div>
         </form>
 
         <hr class="divider" />
 
         <div class="manage-section">
-          <h3>Your Habit Buttons</h3>
+          <h3>Your Buttons</h3>
           <ul id="manageHabitsList" class="manage-list"></ul>
-          <p id="emptyManageText" class="muted-text hidden">No custom buttons created yet.</p>
+          <p id="emptyManageText" class="muted-text hidden">No buttons created yet.</p>
         </div>
       </div>
     </div>
@@ -225,12 +166,12 @@
   <div id="historyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="historyModalTitle">Monthly Score History</h2>
+        <h2 id="historyModalTitle">Monthly History</h2>
         <button id="closeHistoryBtn" class="icon-btn" type="button" aria-label="Close history">✕</button>
       </div>
       <div class="modal-body">
         <p class="muted-text history-intro">
-          Every month's score is stored in Firebase. Select any month to inspect its final score and habit breakdown.
+          Tap any month to view its monthly score.
         </p>
         <ul id="historyList" class="history-list"></ul>
         <p id="emptyHistoryText" class="muted-text hidden">No monthly history recorded yet.</p>
@@ -238,8 +179,11 @@
     </div>
   </div>
 
-  <!-- Floating Feedback Toast -->
-  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <!-- Floating Feedback Toast (with quick Undo) -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndoBtn" class="toast-undo hidden" type="button">Undo</button>
+  </div>
 
   <script type="module" src="./app.js"></script>
 </body>
