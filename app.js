@@ -879,11 +879,23 @@ function bindEvents() {
     showAuthError("");
     if (!firebaseAuthInstance || !firebaseAuthModule) return;
     const provider = new firebaseAuthModule.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
     try {
       await firebaseAuthModule.signInWithPopup(firebaseAuthInstance, provider);
     } catch (err) {
-      if (err?.code === "auth/popup-blocked") {
-        await firebaseAuthModule.signInWithRedirect(firebaseAuthInstance, provider);
+      const code = err?.code || "";
+      if (code === "auth/popup-blocked") {
+        showAuthError(
+          "The sign-in popup was blocked. Please allow popups for this site or open it in Chrome/Edge and click Continue with Google again."
+        );
+      } else if (code === "auth/popup-closed-by-user") {
+        showAuthError("Sign-in window was closed before completing login.");
+      } else if (code === "auth/unauthorized-domain") {
+        showAuthError(
+          `Add "${window.location.hostname}" under Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+      } else if (code === "auth/operation-not-allowed") {
+        showAuthError("Enable the Google provider under Firebase Console → Authentication → Sign-in method.");
       } else {
         showAuthError(err?.message || "Google Sign-In failed.");
       }
