@@ -1,5 +1,5 @@
 import { firebaseConfig } from "./firebase-config.js";
-import { PRESET_ICONS, DEFAULT_ICON_KEY, renderHabitLogo } from "./icons.js";
+import { PRESET_ICONS, DEFAULT_ICON_KEY, renderHabitLogo } from "./icons.js?v=3";
 
 const FIREBASE_VERSION = "11.6.0";
 const DEMO_STORAGE_KEY = "habitpulse_demo_v1";
@@ -52,39 +52,6 @@ function isFirebaseConfigured() {
 }
 
 /**
- * Resizes an uploaded image into a 128x128 transparent PNG data URL
- * so custom logos stay lightweight inside Firestore without needing paid Storage.
- */
-function resizeLogoToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Could not read image file."));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error("Unsupported image format."));
-      img.onload = () => {
-        const size = 128;
-        const canvas = document.createElement("canvas");
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext("2d");
-        ctx.clearRect(0, 0, size, size);
-
-        const scale = Math.min(size / img.width, size / img.height);
-        const drawW = img.width * scale;
-        const drawH = img.height * scale;
-        const offsetX = (size - drawW) / 2;
-        const offsetY = (size - drawH) / 2;
-        ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
-        resolve(canvas.toDataURL("image/png"));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-/**
  * Local demo storage backend so the user can test all features before configuring Firebase.
  */
 class DemoStore {
@@ -101,9 +68,9 @@ class DemoStore {
     }
     const seed = {
       habits: [
-        { id: "demo-1", name: "Workout", points: 10, presetIcon: "dumbbell", imageDataUrl: "", order: 0 },
-        { id: "demo-2", name: "Read 20 mins", points: 5, presetIcon: "book", imageDataUrl: "", order: 1 },
-        { id: "demo-3", name: "Junk Food", points: -10, presetIcon: "burger", imageDataUrl: "", order: 2 }
+        { id: "demo-1", name: "Workout", points: 10, presetIcon: "dumbbell", order: 0 },
+        { id: "demo-2", name: "Read 20 mins", points: 5, presetIcon: "book", order: 1 },
+        { id: "demo-3", name: "Junk Food", points: -10, presetIcon: "cross", order: 2 }
       ],
       months: {},
       logs: {}
@@ -131,7 +98,6 @@ class DemoStore {
         name: habit.name,
         points: habit.points,
         presetIcon: habit.presetIcon,
-        imageDataUrl: habit.imageDataUrl || "",
         order: maxOrder + 1
       });
     }
@@ -264,7 +230,6 @@ class FirebaseStore {
         name: habit.name,
         points: habit.points,
         presetIcon: habit.presetIcon,
-        imageDataUrl: habit.imageDataUrl || "",
         updatedAt: this.fs.serverTimestamp()
       });
       return;
@@ -276,7 +241,6 @@ class FirebaseStore {
       name: habit.name,
       points: habit.points,
       presetIcon: habit.presetIcon,
-      imageDataUrl: habit.imageDataUrl || "",
       order: maxOrder + 1,
       archived: false,
       createdAt: this.fs.serverTimestamp()
@@ -422,7 +386,6 @@ const state = {
   lastLoggedEntry: null,
   pointSign: 1,
   selectedPresetIcon: DEFAULT_ICON_KEY,
-  uploadedImageDataUrl: "",
   toastTimer: null
 };
 
@@ -455,8 +418,6 @@ const els = {
   signMinusBtn: document.getElementById("signMinusBtn"),
   habitPointsInput: document.getElementById("habitPointsInput"),
   logoPreview: document.getElementById("logoPreview"),
-  clearUploadBtn: document.getElementById("clearUploadBtn"),
-  logoFileInput: document.getElementById("logoFileInput"),
   presetIconGrid: document.getElementById("presetIconGrid"),
   saveHabitBtn: document.getElementById("saveHabitBtn"),
   manageHabitsList: document.getElementById("manageHabitsList"),
@@ -473,6 +434,7 @@ const els = {
 
 let firebaseAuthModule = null;
 let firebaseAuthInstance = null;
+let firebaseInitPromise = null;
 
 function showToast(message, undoEntry = null) {
   state.lastLoggedEntry = undoEntry;
@@ -659,15 +621,13 @@ function renderPresetGrid() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "preset-option";
-    if (!state.uploadedImageDataUrl && state.selectedPresetIcon === key) {
+    if (state.selectedPresetIcon === key) {
       btn.classList.add("selected");
     }
     btn.title = icon.label;
     btn.innerHTML = icon.svg;
     btn.addEventListener("click", () => {
       state.selectedPresetIcon = key;
-      state.uploadedImageDataUrl = "";
-      els.logoFileInput.value = "";
       updateLogoPreview();
       renderPresetGrid();
     });
@@ -677,10 +637,8 @@ function renderPresetGrid() {
 
 function updateLogoPreview() {
   renderHabitLogo(els.logoPreview, {
-    imageDataUrl: state.uploadedImageDataUrl,
     presetIcon: state.selectedPresetIcon
   });
-  els.clearUploadBtn.classList.toggle("hidden", !state.uploadedImageDataUrl);
 }
 
 function setPointSign(sign) {
@@ -695,8 +653,6 @@ function resetHabitForm() {
   els.habitPointsInput.value = "10";
   setPointSign(1);
   state.selectedPresetIcon = DEFAULT_ICON_KEY;
-  state.uploadedImageDataUrl = "";
-  els.logoFileInput.value = "";
   els.formModeTitle.textContent = "Create Custom Button";
   els.saveHabitBtn.textContent = "Add Button";
   els.cancelEditBtn.classList.add("hidden");
@@ -709,8 +665,7 @@ function startEditHabit(habit) {
   els.habitNameInput.value = habit.name;
   setPointSign(habit.points < 0 ? -1 : 1);
   els.habitPointsInput.value = String(Math.abs(habit.points));
-  state.selectedPresetIcon = habit.presetIcon || DEFAULT_ICON_KEY;
-  state.uploadedImageDataUrl = habit.imageDataUrl || "";
+  state.selectedPresetIcon = PRESET_ICONS[habit.presetIcon] ? habit.presetIcon : DEFAULT_ICON_KEY;
   els.formModeTitle.textContent = `Edit "${habit.name}"`;
   els.saveHabitBtn.textContent = "Save Changes";
   els.cancelEditBtn.classList.remove("hidden");
@@ -846,10 +801,16 @@ async function initFirebase() {
 function bindEvents() {
   els.googleSignInBtn.addEventListener("click", async () => {
     showAuthError("");
-    if (!firebaseAuthInstance || !firebaseAuthModule) return;
-    const provider = new firebaseAuthModule.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: "select_account" });
+    els.googleSignInBtn.disabled = true;
+    els.googleSignInBtn.textContent = "Opening Google Sign-In...";
     try {
+      if (firebaseInitPromise) await firebaseInitPromise;
+      if (!firebaseAuthInstance || !firebaseAuthModule) {
+        showAuthError("Firebase is not ready yet. Please refresh the page and check firebase-config.js.");
+        return;
+      }
+      const provider = new firebaseAuthModule.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
       await firebaseAuthModule.signInWithPopup(firebaseAuthInstance, provider);
     } catch (err) {
       const code = err?.code || "";
@@ -868,6 +829,9 @@ function bindEvents() {
       } else {
         showAuthError(err?.message || "Google Sign-In failed.");
       }
+    } finally {
+      els.googleSignInBtn.disabled = false;
+      els.googleSignInBtn.textContent = "Continue with Google";
     }
   });
 
@@ -928,25 +892,6 @@ function bindEvents() {
   els.signMinusBtn.addEventListener("click", () => setPointSign(-1));
   els.cancelEditBtn.addEventListener("click", resetHabitForm);
 
-  els.logoFileInput.addEventListener("change", async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      state.uploadedImageDataUrl = await resizeLogoToDataUrl(file);
-      updateLogoPreview();
-      renderPresetGrid();
-    } catch (err) {
-      showToast(err.message || "Could not load image.");
-    }
-  });
-
-  els.clearUploadBtn.addEventListener("click", () => {
-    state.uploadedImageDataUrl = "";
-    els.logoFileInput.value = "";
-    updateLogoPreview();
-    renderPresetGrid();
-  });
-
   els.habitForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const name = els.habitNameInput.value.trim();
@@ -960,8 +905,7 @@ function bindEvents() {
       id: habitId,
       name,
       points,
-      presetIcon: state.selectedPresetIcon,
-      imageDataUrl: state.uploadedImageDataUrl
+      presetIcon: state.selectedPresetIcon
     });
 
     resetHabitForm();
@@ -972,4 +916,6 @@ function bindEvents() {
 
 bindEvents();
 resetHabitForm();
-initFirebase();
+firebaseInitPromise = initFirebase().catch((err) => {
+  showAuthError(err?.message || "Could not connect to Firebase. Please refresh and try again.");
+});

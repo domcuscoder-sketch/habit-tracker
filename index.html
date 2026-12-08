@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=3" />
 </head>
 <body>
   <!-- Auth Screen -->
@@ -126,23 +126,10 @@
           </div>
 
           <div class="field">
-            <span>Logo / Image</span>
+            <span>Icon</span>
             <div class="logo-builder">
-              <div class="logo-preview-wrap">
-                <div id="logoPreview" class="logo-preview"></div>
-                <button id="clearUploadBtn" class="btn-link small-link hidden" type="button">Remove</button>
-              </div>
-
-              <div class="logo-controls">
-                <label class="upload-btn btn btn-outline btn-xs">
-                  <span>Upload Logo (PNG, SVG, JPG, WebP)</span>
-                  <input id="logoFileInput" type="file" accept="image/*" hidden />
-                </label>
-                <p class="field-help">Custom logos are resized cleanly (keeping transparency) and saved to Firebase.</p>
-
-                <div class="preset-label">Or pick a built-in icon:</div>
-                <div id="presetIconGrid" class="preset-grid"></div>
-              </div>
+              <div id="logoPreview" class="logo-preview"></div>
+              <div id="presetIconGrid" class="preset-grid"></div>
             </div>
           </div>
 
@@ -185,6 +172,6 @@
     <button id="toastUndoBtn" class="toast-undo hidden" type="button">Undo</button>
   </div>
 
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=3"></script>
 </body>
 </html>

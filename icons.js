@@ -1,69 +1,40 @@
 export const PRESET_ICONS = {
-  flame: {
-    label: "Streak Flame",
-    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c.5 4-3 6-3 10a4 4 0 0 0 8 0c0-2-1-4-2-5 2 1 4 3.5 4 6.5A7 7 0 1 1 5 13c0-3.5 2.5-6.5 7-11Z"/></svg>`
+  alarm: {
+    label: "Alarm",
+    svg: `<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="6.8" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4.5 8.9A3.2 3.2 0 0 1 8.9 4.5Z" fill="currentColor"/><path d="M15.1 4.5A3.2 3.2 0 0 1 19.5 8.9Z" fill="currentColor"/><path d="M7.2 18.2l-1.9 2.3M16.8 18.2l1.9 2.3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M12 8.8V13l2.9-2.1" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  },
+  cross: {
+    label: "Cross",
+    svg: `<svg viewBox="0 0 24 24"><path d="M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/></svg>`
+  },
+  check: {
+    label: "Check",
+    svg: `<svg viewBox="0 0 24 24"><path d="M5 12.5l4.8 4.8L19 7" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
   },
   dumbbell: {
     label: "Workout",
-    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5h1v11h-1a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 6.5 6.5ZM16.5 6.5h1A1.5 1.5 0 0 1 19 8v8a1.5 1.5 0 0 1-1.5 1.5h-1v-11ZM7.5 12h9M3 9.5v5M21 9.5v5"/></svg>`
+    svg: `<svg viewBox="0 0 24 24"><rect x="5" y="10.8" width="14" height="2.4" rx="1" fill="currentColor"/><rect x="1.8" y="6" width="3.1" height="12" rx="1.5" fill="currentColor"/><rect x="5.5" y="6" width="3.1" height="12" rx="1.5" fill="currentColor"/><rect x="15.4" y="6" width="3.1" height="12" rx="1.5" fill="currentColor"/><rect x="19.1" y="6" width="3.1" height="12" rx="1.5" fill="currentColor"/></svg>`
   },
   book: {
-    label: "Reading",
-    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>`
+    label: "Notebook",
+    svg: `<svg viewBox="0 0 24 24"><path d="M7.2 4.3h8.8a2 2 0 0 1 2 2v11.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path fill="currentColor" fill-rule="evenodd" d="M7 5.3h8.4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Zm1.4 8.2a.7.7 0 0 0-.7.7v3.2c0 .4.3.7.7.7h5.6a.7.7 0 0 0 .7-.7v-3.2a.7.7 0 0 0-.7-.7H8.4Z"/><rect x="8.9" y="14.8" width="4.6" height="0.9" rx="0.45" fill="currentColor"/><rect x="8.9" y="16.4" width="4.6" height="0.9" rx="0.45" fill="currentColor"/></svg>`
   },
-  droplet: {
-    label: "Hydration",
-    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7s6 6.8 6 11.3a6 6 0 1 1-12 0c0-4.5 6-11.3 6-11.3Z"/></svg>`
+  person: {
+    label: "Person",
+    svg: `<svg viewBox="0 0 24 24"><circle cx="12" cy="7.4" r="3.6" fill="currentColor"/><path d="M4.8 20v-2.6a4.8 4.8 0 0 1 4.8-4.8h4.8a4.8 4.8 0 0 1 4.8 4.8V20H4.8Z" fill="currentColor"/></svg>`
   },
-  moon: {
-    label: "Sleep",
-    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>`
-  },
-  leaf: {
-    label: "Healthy Food",
-    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`
-  },
-  brain: {
-    label: "Focus",
-    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A4.5 4.5 0 0 0 5 6.5c0 .4.05.8.15 1.15A4 4 0 0 0 3 11.5a4 4 0 0 0 2.1 3.5A4 4 0 0 0 9 20h1V2h-.5ZM14.5 2A4.5 4.5 0 0 1 19 6.5c0 .4-.05.8-.15 1.15A4 4 0 0 1 21 11.5a4 4 0 0 1-2.1 3.5A4 4 0 0 1 15 20h-1V2h.5Z"/></svg>`
-  },
-  bolt: {
-    label: "Energy",
-    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>`
-  },
-  heart: {
-    label: "Wellness",
-    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`
-  },
-  phone: {
-    label: "Screen Time",
-    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/></svg>`
-  },
-  burger: {
-    label: "Junk Food",
-    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16a8 8 0 0 0-16 0Z"/><path d="M3 15h18"/><path d="M5 19h14a2 2 0 0 0 2-2v-1H3v1a2 2 0 0 0 2 2Z"/></svg>`
-  },
-  star: {
-    label: "Milestone",
-    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
+  pencil: {
+    label: "Pencil",
+    svg: `<svg viewBox="0 0 24 24"><g transform="rotate(45 12 12)"><path d="M9.6 6.2V4.7a2.4 2.4 0 0 1 4.8 0v1.5H9.6Z" fill="currentColor"/><rect x="9.6" y="7.2" width="4.8" height="8.6" fill="currentColor"/><path d="M9.8 16.5L12 21.2l2.2-4.7H9.8Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M10.9 18.8L12 21.2l1.1-2.4H10.9Z" fill="currentColor"/></g></svg>`
   }
 };
 
-export const DEFAULT_ICON_KEY = "flame";
+export const DEFAULT_ICON_KEY = "check";
 
 /**
- * Renders a habit's logo (uploaded data URL or built-in preset SVG) into a container element.
+ * Renders one of the built-in monochrome SVG icons into a container element.
  */
-export function renderHabitLogo(container, { imageDataUrl, presetIcon }, altText = "Habit logo") {
-  container.innerHTML = "";
-  if (imageDataUrl) {
-    const img = document.createElement("img");
-    img.src = imageDataUrl;
-    img.alt = altText;
-    container.appendChild(img);
-    return;
-  }
-
+export function renderHabitLogo(container, { presetIcon }) {
   const icon = PRESET_ICONS[presetIcon] || PRESET_ICONS[DEFAULT_ICON_KEY];
   container.innerHTML = icon.svg;
 }

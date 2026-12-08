@@ -533,23 +533,15 @@ body {
 .logo-builder {
   display: flex;
   gap: 14px;
-  align-items: flex-start;
+  align-items: center;
   border: 1.5px solid var(--border);
   border-radius: var(--radius-md);
   padding: 12px;
 }
 
-.logo-preview-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
 .logo-preview {
-  width: 68px;
-  height: 68px;
+  width: 60px;
+  height: 60px;
   border-radius: 14px;
   border: 1.5px solid var(--border-strong);
   background: var(--bg);
@@ -558,13 +550,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 8px;
-  overflow: hidden;
-}
-
-.logo-preview img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .logo-preview svg {
@@ -572,38 +558,17 @@ body {
   height: 32px;
 }
 
-.small-link {
-  font-size: 0.75rem;
-}
-
-.logo-controls {
-  flex: 1;
-  min-width: 0;
-}
-
-.field-help {
-  margin: 8px 0 10px;
-  font-size: 0.76rem;
-  font-weight: 400;
-  color: var(--ink-muted);
-  line-height: 1.4;
-}
-
-.preset-label {
-  font-size: 0.76rem;
-  margin-bottom: 8px;
-}
-
 .preset-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
-  gap: 6px;
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .preset-option {
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
   border: 1.5px solid var(--border);
   background: var(--bg);
   color: var(--ink);
@@ -615,8 +580,8 @@ body {
 }
 
 .preset-option svg {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 
 .preset-option.selected {
