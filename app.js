@@ -473,9 +473,17 @@ function showAuthError(msg) {
   els.authError.classList.remove("hidden");
 }
 
+function hideSplash() {
+  const splash = document.getElementById("splash");
+  if (!splash) return;
+  splash.classList.add("splash-hide");
+  setTimeout(() => splash.remove(), 450);
+}
+
 function showView(view) {
   els.authView.classList.toggle("hidden", view !== "auth");
   els.appView.classList.toggle("hidden", view !== "app");
+  hideSplash();
 }
 
 async function refreshData() {
@@ -1065,4 +1073,7 @@ bindEvents();
 resetHabitForm();
 firebaseInitPromise = initFirebase().catch((err) => {
   showAuthError(err?.message || "Could not connect to Firebase. Please refresh and try again.");
+  showView("auth");
 });
+// Safety net in case initialization hangs.
+setTimeout(hideSplash, 6000);

@@ -764,6 +764,30 @@ body {
   cursor: pointer;
 }
 
+/* Loading splash */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.35s ease;
+}
+
+.splash img {
+  width: 96px;
+  height: 96px;
+  border-radius: 22px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15);
+}
+
+.splash.splash-hide {
+  opacity: 0;
+  visibility: hidden;
+}
+
 @media (max-width: 600px) {
   .form-grid {
     grid-template-columns: 1fr;
