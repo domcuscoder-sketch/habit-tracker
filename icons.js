@@ -32,9 +32,23 @@ export const PRESET_ICONS = {
 export const DEFAULT_ICON_KEY = "check";
 
 /**
- * Renders one of the built-in monochrome SVG icons into a container element.
+ * Renders a habit's logo into a container element.
+ *
+ * A habit may use either a built-in preset icon or a custom uploaded image
+ * (stored as a small data URL in Firestore). Custom images win when present.
  */
-export function renderHabitLogo(container, { presetIcon }) {
-  const icon = PRESET_ICONS[presetIcon] || PRESET_ICONS[DEFAULT_ICON_KEY];
+export function renderHabitLogo(container, habit = {}) {
+  container.innerHTML = "";
+
+  if (habit.iconType === "custom" && habit.customIconDataUrl) {
+    const img = document.createElement("img");
+    img.src = habit.customIconDataUrl;
+    img.alt = habit.name ? `${habit.name} logo` : "Habit logo";
+    img.loading = "lazy";
+    container.appendChild(img);
+    return;
+  }
+
+  const icon = PRESET_ICONS[habit.presetIcon] || PRESET_ICONS[DEFAULT_ICON_KEY];
   container.innerHTML = icon.svg;
 }

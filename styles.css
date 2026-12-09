@@ -558,8 +558,28 @@ body {
   height: 32px;
 }
 
-.preset-grid {
+.logo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.logo-options {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.logo-upload-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.preset-grid {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -725,6 +745,11 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 12px;
+}
+
+.toast.toast-error {
+  background: #b00020;
+  color: #ffffff;
 }
 
 .toast-undo {

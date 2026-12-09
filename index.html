@@ -4,10 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Habit Tracker</title>
+  <meta name="description" content="Track daily and monthly habit scores with Firebase." />
+  <meta name="theme-color" content="#000000" />
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%23000'/%3E%3Cpath%20d='M8%2016.5l5%205L24%2010'%20fill='none'%20stroke='%23fff'%20stroke-width='4'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E"
+  />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=3" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
 </head>
 <body>
   <!-- Auth Screen -->
@@ -129,7 +135,21 @@
             <span>Icon</span>
             <div class="logo-builder">
               <div id="logoPreview" class="logo-preview"></div>
-              <div id="presetIconGrid" class="preset-grid"></div>
+              <div class="logo-options">
+                <div id="presetIconGrid" class="preset-grid"></div>
+                <div class="logo-upload-row">
+                  <button id="uploadLogoBtn" class="btn btn-outline btn-sm" type="button">
+                    Upload image
+                  </button>
+                  <button id="clearCustomLogoBtn" class="btn-link hidden" type="button">
+                    Use built-in icon
+                  </button>
+                  <input id="logoFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+                </div>
+                <p id="logoUploadHint" class="muted-text hidden">
+                  Custom images are resized to 128×128 PNG with transparency kept.
+                </p>
+              </div>
             </div>
           </div>
 
@@ -172,6 +192,6 @@
     <button id="toastUndoBtn" class="toast-undo hidden" type="button">Undo</button>
   </div>
 
-  <script type="module" src="./app.js?v=3"></script>
+  <script type="module" src="./app.js?v=4"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 import { firebaseConfig } from "./firebase-config.js";
-import { PRESET_ICONS, DEFAULT_ICON_KEY, renderHabitLogo } from "./icons.js?v=3";
+import { PRESET_ICONS, DEFAULT_ICON_KEY, renderHabitLogo } from "./icons.js?v=4";
 
 const FIREBASE_VERSION = "11.6.0";
 const DEMO_STORAGE_KEY = "habitpulse_demo_v1";
@@ -97,7 +97,9 @@ class DemoStore {
         id: `habit-${Date.now()}`,
         name: habit.name,
         points: habit.points,
+        iconType: habit.iconType || "preset",
         presetIcon: habit.presetIcon,
+        customIconDataUrl: habit.customIconDataUrl || null,
         order: maxOrder + 1
       });
     }
@@ -229,7 +231,9 @@ class FirebaseStore {
       await this.fs.updateDoc(ref, {
         name: habit.name,
         points: habit.points,
+        iconType: habit.iconType || "preset",
         presetIcon: habit.presetIcon,
+        customIconDataUrl: habit.customIconDataUrl || null,
         updatedAt: this.fs.serverTimestamp()
       });
       return;
@@ -240,7 +244,9 @@ class FirebaseStore {
     await this.fs.addDoc(this.habitsCol(), {
       name: habit.name,
       points: habit.points,
+      iconType: habit.iconType || "preset",
       presetIcon: habit.presetIcon,
+      customIconDataUrl: habit.customIconDataUrl || null,
       order: maxOrder + 1,
       archived: false,
       createdAt: this.fs.serverTimestamp()
@@ -386,8 +392,12 @@ const state = {
   lastLoggedEntry: null,
   pointSign: 1,
   selectedPresetIcon: DEFAULT_ICON_KEY,
+  customIconDataUrl: null,
   toastTimer: null
 };
+
+const MAX_ICON_FILE_BYTES = 8 * 1024 * 1024;
+const ICON_SIZE = 128;
 
 const els = {
   authView: document.getElementById("authView"),
@@ -419,6 +429,10 @@ const els = {
   habitPointsInput: document.getElementById("habitPointsInput"),
   logoPreview: document.getElementById("logoPreview"),
   presetIconGrid: document.getElementById("presetIconGrid"),
+  uploadLogoBtn: document.getElementById("uploadLogoBtn"),
+  clearCustomLogoBtn: document.getElementById("clearCustomLogoBtn"),
+  logoFileInput: document.getElementById("logoFileInput"),
+  logoUploadHint: document.getElementById("logoUploadHint"),
   saveHabitBtn: document.getElementById("saveHabitBtn"),
   manageHabitsList: document.getElementById("manageHabitsList"),
   emptyManageText: document.getElementById("emptyManageText"),
@@ -436,16 +450,17 @@ let firebaseAuthModule = null;
 let firebaseAuthInstance = null;
 let firebaseInitPromise = null;
 
-function showToast(message, undoEntry = null) {
+function showToast(message, undoEntry = null, isError = false) {
   state.lastLoggedEntry = undoEntry;
   els.toastText.textContent = message;
   els.toastUndoBtn.classList.toggle("hidden", !undoEntry);
+  els.toast.classList.toggle("toast-error", isError);
   els.toast.classList.remove("hidden");
   clearTimeout(state.toastTimer);
   state.toastTimer = setTimeout(() => {
     els.toast.classList.add("hidden");
     state.lastLoggedEntry = null;
-  }, 3000);
+  }, isError ? 5000 : 3000);
 }
 
 function showAuthError(msg) {
@@ -529,7 +544,7 @@ function renderHabitsGrid() {
 
     const logoBox = document.createElement("div");
     logoBox.className = "habit-logo";
-    renderHabitLogo(logoBox, habit, habit.name);
+    renderHabitLogo(logoBox, habit);
 
     const nameEl = document.createElement("div");
     nameEl.className = "habit-name";
@@ -565,7 +580,7 @@ function renderManageHabitsList() {
 
     const thumb = document.createElement("div");
     thumb.className = "manage-thumb";
-    renderHabitLogo(thumb, habit, habit.name);
+    renderHabitLogo(thumb, habit);
 
     const info = document.createElement("div");
     const title = document.createElement("strong");
@@ -628,6 +643,7 @@ function renderPresetGrid() {
     btn.innerHTML = icon.svg;
     btn.addEventListener("click", () => {
       state.selectedPresetIcon = key;
+      state.customIconDataUrl = null;
       updateLogoPreview();
       renderPresetGrid();
     });
@@ -636,9 +652,68 @@ function renderPresetGrid() {
 }
 
 function updateLogoPreview() {
+  const isCustom = Boolean(state.customIconDataUrl);
   renderHabitLogo(els.logoPreview, {
-    presetIcon: state.selectedPresetIcon
+    iconType: isCustom ? "custom" : "preset",
+    customIconDataUrl: state.customIconDataUrl,
+    presetIcon: state.selectedPresetIcon,
+    name: "Preview"
   });
+  els.clearCustomLogoBtn.classList.toggle("hidden", !isCustom);
+  els.logoUploadHint.classList.toggle("hidden", !isCustom);
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error || new Error("Could not read that file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("That file is not a supported image."));
+    img.src = src;
+  });
+}
+
+/**
+ * Reads a user-selected image and downsizes it to a 128x128 transparent PNG
+ * data URL, small enough to store directly on the habit document.
+ */
+async function createResizedIconDataUrl(file) {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Please choose an image file.");
+  }
+  if (file.size > MAX_ICON_FILE_BYTES) {
+    throw new Error("That image is too large (max 8 MB).");
+  }
+
+  const img = await loadImage(await readFileAsDataUrl(file));
+  if (!img.width || !img.height) {
+    throw new Error("That image could not be read.");
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = ICON_SIZE;
+  canvas.height = ICON_SIZE;
+  const ctx = canvas.getContext("2d");
+  const scale = Math.min(ICON_SIZE / img.width, ICON_SIZE / img.height);
+  const drawW = Math.max(1, Math.round(img.width * scale));
+  const drawH = Math.max(1, Math.round(img.height * scale));
+  const dx = Math.round((ICON_SIZE - drawW) / 2);
+  const dy = Math.round((ICON_SIZE - drawH) / 2);
+
+  ctx.clearRect(0, 0, ICON_SIZE, ICON_SIZE);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, dx, dy, drawW, drawH);
+
+  return canvas.toDataURL("image/png");
 }
 
 function setPointSign(sign) {
@@ -653,6 +728,7 @@ function resetHabitForm() {
   els.habitPointsInput.value = "10";
   setPointSign(1);
   state.selectedPresetIcon = DEFAULT_ICON_KEY;
+  state.customIconDataUrl = null;
   els.formModeTitle.textContent = "Create Custom Button";
   els.saveHabitBtn.textContent = "Add Button";
   els.cancelEditBtn.classList.add("hidden");
@@ -666,6 +742,9 @@ function startEditHabit(habit) {
   setPointSign(habit.points < 0 ? -1 : 1);
   els.habitPointsInput.value = String(Math.abs(habit.points));
   state.selectedPresetIcon = PRESET_ICONS[habit.presetIcon] ? habit.presetIcon : DEFAULT_ICON_KEY;
+  state.customIconDataUrl = habit.iconType === "custom" && habit.customIconDataUrl
+    ? habit.customIconDataUrl
+    : null;
   els.formModeTitle.textContent = `Edit "${habit.name}"`;
   els.saveHabitBtn.textContent = "Save Changes";
   els.cancelEditBtn.classList.remove("hidden");
@@ -676,40 +755,62 @@ function startEditHabit(habit) {
 
 async function handleTapHabit(habit) {
   if (state.selectedMonthKey !== getCurrentMonthKey()) return;
-  const logged = await state.store.logTap(state.selectedMonthKey, habit);
-  await refreshData();
-  renderCounter(true);
-  showToast(`${habit.name}: ${formatPoints(habit.points)}`, logged);
+  try {
+    const logged = await state.store.logTap(state.selectedMonthKey, habit);
+    await refreshData();
+    renderCounter(true);
+    showToast(`${habit.name}: ${formatPoints(habit.points)}`, logged);
+  } catch (err) {
+    showToast(err?.message || "Could not save that tap. Please try again.", null, true);
+  }
 }
 
 async function handleUndoLog(logEntry) {
   if (!logEntry) return;
-  await state.store.undoLog(state.selectedMonthKey, logEntry);
-  await refreshData();
-  renderCounter(true);
-  showToast(`Undid ${logEntry.habitName} (${formatPoints(logEntry.points)})`);
+  try {
+    await state.store.undoLog(state.selectedMonthKey, logEntry);
+    await refreshData();
+    renderCounter(true);
+    showToast(`Undid ${logEntry.habitName} (${formatPoints(logEntry.points)})`);
+  } catch (err) {
+    showToast(err?.message || "Could not undo that tap. Please try again.", null, true);
+  }
 }
 
 async function handleDeleteHabit(habit) {
   if (!confirm(`Delete "${habit.name}" button? Past monthly scores will still be kept.`)) return;
-  await state.store.deleteHabit(habit.id);
-  if (els.editingHabitId.value === habit.id) resetHabitForm();
-  await refreshData();
-  showToast(`Deleted "${habit.name}"`);
+  try {
+    await state.store.deleteHabit(habit.id);
+    if (els.editingHabitId.value === habit.id) resetHabitForm();
+    await refreshData();
+    showToast(`Deleted "${habit.name}"`);
+  } catch (err) {
+    showToast(err?.message || "Could not delete that button. Please try again.", null, true);
+  }
 }
 
 async function handleReorder(indexA, indexB) {
   const a = state.habits[indexA];
   const b = state.habits[indexB];
   if (!a || !b) return;
-  await state.store.swapHabitOrder(a.id, b.id, a.order, b.order);
-  await refreshData();
+  try {
+    await state.store.swapHabitOrder(a.id, b.id, a.order, b.order);
+    await refreshData();
+  } catch (err) {
+    showToast(err?.message || "Could not reorder buttons. Please try again.", null, true);
+  }
 }
 
 async function openHistoryModal() {
   els.historyModal.classList.remove("hidden");
   els.historyList.innerHTML = "";
-  const months = await state.store.getAllMonths();
+  let months;
+  try {
+    months = await state.store.getAllMonths();
+  } catch (err) {
+    showToast(err?.message || "Could not load history.", null, true);
+    return;
+  }
   const currentKey = getCurrentMonthKey();
 
   // Ensure current month appears even before the first tap.
@@ -892,25 +993,71 @@ function bindEvents() {
   els.signMinusBtn.addEventListener("click", () => setPointSign(-1));
   els.cancelEditBtn.addEventListener("click", resetHabitForm);
 
+  els.uploadLogoBtn.addEventListener("click", () => els.logoFileInput.click());
+
+  els.logoFileInput.addEventListener("change", async () => {
+    const file = els.logoFileInput.files?.[0];
+    // Reset so choosing the same file again still fires "change".
+    els.logoFileInput.value = "";
+    if (!file) return;
+
+    els.uploadLogoBtn.disabled = true;
+    els.uploadLogoBtn.textContent = "Processing...";
+    try {
+      state.customIconDataUrl = await createResizedIconDataUrl(file);
+      updateLogoPreview();
+    } catch (err) {
+      showToast(err?.message || "Could not process that image.", null, true);
+    } finally {
+      els.uploadLogoBtn.disabled = false;
+      els.uploadLogoBtn.textContent = "Upload image";
+    }
+  });
+
+  els.clearCustomLogoBtn.addEventListener("click", () => {
+    state.customIconDataUrl = null;
+    updateLogoPreview();
+    renderPresetGrid();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    els.settingsModal.classList.add("hidden");
+    els.historyModal.classList.add("hidden");
+  });
+
   els.habitForm.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!state.store) return;
+
     const name = els.habitNameInput.value.trim();
     const rawMagnitude = Math.abs(parseInt(els.habitPointsInput.value, 10));
     if (!name || !rawMagnitude) return;
 
     const points = state.pointSign * rawMagnitude;
     const habitId = els.editingHabitId.value || null;
+    const customIconDataUrl = state.customIconDataUrl;
+    const iconType = customIconDataUrl ? "custom" : "preset";
 
-    await state.store.saveHabit({
-      id: habitId,
-      name,
-      points,
-      presetIcon: state.selectedPresetIcon
-    });
+    els.saveHabitBtn.disabled = true;
+    try {
+      await state.store.saveHabit({
+        id: habitId,
+        name,
+        points,
+        iconType,
+        presetIcon: state.selectedPresetIcon,
+        customIconDataUrl
+      });
 
-    resetHabitForm();
-    await refreshData();
-    showToast(habitId ? `Updated "${name}"` : `Added "${name}"`);
+      resetHabitForm();
+      await refreshData();
+      showToast(habitId ? `Updated "${name}"` : `Added "${name}"`);
+    } catch (err) {
+      showToast(err?.message || "Could not save that button. Please try again.", null, true);
+    } finally {
+      els.saveHabitBtn.disabled = false;
+    }
   });
 }
 
